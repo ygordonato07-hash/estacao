@@ -101,11 +101,25 @@
   .msg.dica { max-width:100%; background:none; color:rgba(255,255,255,.6); font-size:17px; text-align:center; }
   #barra { position:absolute; left:0; right:0; bottom:0; height:96px; padding:18px 24px;
     -webkit-box-sizing:border-box; box-sizing:border-box; border-top:1px solid rgba(255,255,255,.12); }
-  #pergunta { width:100%; height:58px; -webkit-box-sizing:border-box; box-sizing:border-box; padding:0 120px 0 22px;
+  #pergunta { width:100%; height:58px; -webkit-box-sizing:border-box; box-sizing:border-box; padding:0 120px 0 74px;
     border-radius:29px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.12); color:#fff;
     font-size:19px; -webkit-appearance:none; outline:none; }
   #enviar { position:absolute; right:32px; top:26px; height:42px; line-height:42px; padding:0 22px; border-radius:21px;
     background:#0a84ff; font-size:17px; font-weight:600; }
+
+  /* pomodoro (no cartão do clima) */
+  #pomo { margin-left:auto; -webkit-flex:none; flex:none; text-align:center; min-width:150px; padding:10px 20px;
+    border-radius:22px; background:rgba(255,255,255,.16); }
+  #pomo .pt { font-size:36px; font-weight:600; letter-spacing:-.5px; }
+  #pomo .pl { font-size:14px; color:rgba(255,255,255,.78); margin-top:2px; }
+  #pomo.foco { background:rgba(255,69,58,.38); } #pomo.pausa { background:rgba(48,209,88,.38); }
+  #pomo.pausado { background:rgba(255,214,10,.30); }
+  /* microfone do chat */
+  #mic { position:absolute; left:32px; top:26px; width:42px; height:42px; border-radius:21px; background:rgba(255,255,255,.22);
+    text-align:center; }
+  #mic svg { width:22px; height:22px; margin-top:10px; fill:#fff; }
+  #gravar { position:absolute; left:-9999px; top:0; opacity:0; }
+  .msg.ia { cursor:pointer; }
 
   #aviso { margin-top:20px; padding:16px 22px; font-size:17px; line-height:1.5; display:none; }
   #rodape { position:fixed; left:40px; right:40px; bottom:16px; font-size:13px; color:rgba(255,255,255,.55); z-index:1; }
@@ -132,6 +146,7 @@
     <svg class="ico" viewBox="0 0 64 64" id="cIco"></svg>
     <div class="temp" id="cTemp">--°</div>
     <div class="txt" id="cTxt"><b>Osasco</b><br>carregando…</div>
+    <div id="pomo"><div class="pt" id="pT">25:00</div><div class="pl" id="pL">Foco · toque para iniciar</div></div>
   </div>
 
   <div id="botoes">
@@ -161,6 +176,8 @@
     <div id="limpar">Limpar</div><div id="fechar">Fechar</div></div>
   <div id="msgs"></div>
   <div id="barra">
+    <label id="mic" for="gravar"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></label>
+    <input id="gravar" type="file" accept="video/*" capture>
     <input id="pergunta" type="text" placeholder="Escreva sua pergunta…" autocomplete="off" autocorrect="on">
     <div id="enviar">Enviar</div>
   </div>
@@ -175,6 +192,7 @@
   function dois(n) { return (n < 10 ? '0' : '') + n; }
   function $(id) { return document.getElementById(id); }
   var HASH = location.hash; // guardado antes de limpar o endereço
+  var VER = '2026-11-29d';
 
   // modo leve (sem desfoque) se o iPad ficar lento: abra com #lite uma vez
   try {
@@ -322,7 +340,7 @@
       ':generateContent?key=' + encodeURIComponent(gkey), true);
     // text/plain = chamada simples; o Google aceita e o Safari antigo não bloqueia
     x.setRequestHeader('Content-Type', 'text/plain');
-    x.timeout = 45000;
+    x.timeout = 90000;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) { return; }
       ocupado = false;
@@ -331,6 +349,7 @@
         var partes = j.candidates[0].content.parts || [], txt = '';
         for (var k = 0; k < partes.length; k++) { if (partes[k].text && !partes[k].thought) { txt += partes[k].text; } }
         if (!txt) { txt = '(sem resposta)'; }
+        txt = posResposta(txt);
         bolha.innerHTML = fmt(txt);
         historico.push({ role: 'model', parts: [{ text: txt }] });
       } else if ((x.status === 404 || x.status === 429) && tentativas < MODELOS.length - 1) {
@@ -345,17 +364,83 @@
         if (x.status === 0) { m = 'Sem conexão com a IA. Confira a internet.'; }
         if (x.status === 429) { m = 'Limite grátis do dia atingido. Volta a funcionar amanhã.'; }
         bolha.className = 'msg erro'; bolha.innerHTML = esc(m);
-        historico.pop();
+        historico.pop(); falhaVoz();
       }
       $('msgs').scrollTop = $('msgs').scrollHeight;
     };
-    x.ontimeout = function () { ocupado = false; bolha.className = 'msg erro'; bolha.innerHTML = 'A IA demorou demais. Tente de novo.'; historico.pop(); };
+    x.ontimeout = function () { ocupado = false; bolha.className = 'msg erro'; bolha.innerHTML = 'A IA demorou demais. Tente de novo.'; historico.pop(); falhaVoz(); };
     x.send(JSON.stringify({
       systemInstruction: { parts: [{ text: SISTEMA }] },
       contents: historico,
       generationConfig: { maxOutputTokens: 600, temperature: 0.6 }
     }));
   }
+  // ---------- voz: fala as respostas (síntese do próprio iOS) ----------
+  var vozPt = null;
+  function acharVoz() {
+    if (!window.speechSynthesis || vozPt) { return; }
+    var vs = speechSynthesis.getVoices() || [];
+    for (var i = 0; i < vs.length; i++) { if (/pt[-_]BR/i.test(vs[i].lang)) { vozPt = vs[i]; break; } }
+  }
+  function falar(t, mudo) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { return; }
+    try {
+      acharVoz();
+      speechSynthesis.cancel();
+      var limpo = String(t).replace(/\*+|#+|`+|_{2,}/g, '').replace(/\s+/g, ' ');
+      var u = new SpeechSynthesisUtterance(mudo ? ' ' : limpo);
+      u.lang = 'pt-BR'; if (vozPt) { u.voice = vozPt; } if (mudo) { u.volume = 0; }
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  // tocar numa resposta da IA lê ela em voz alta
+  $('msgs').addEventListener('click', function (e) {
+    var el = e.target; while (el && el !== this && !/\bmsg\b/.test(el.className)) { el = el.parentNode; }
+    if (el && el !== this && / ia\b/.test(el.className)) { falar(el.textContent); }
+  }, false);
+
+  // ---------- pergunta por voz: grava um vídeo curto e o Gemini ouve o áudio ----------
+  // (o Safari do iOS 9 não grava só áudio; vídeo funciona e o Gemini entende o som)
+  var vozPend = null;
+  var VOZ = 'Esta pergunta veio por voz: está no áudio deste vídeo (ignore a imagem). ' +
+    'Comece a resposta com uma linha exatamente assim: "Você disse: <o que foi falado>" e, na linha seguinte, responda.';
+  $('mic').addEventListener('touchstart', function () { falar('', true); }, false); // libera a voz no iOS
+  $('gravar').addEventListener('change', function () {
+    var inp = this, f = inp.files && inp.files[0];
+    if (!f) { return; }
+    if (ocupado) { inp.value = ''; return; }
+    if (!gkey) { addMsg('Falta a chave do Gemini. Segure 2 s no rodapé e cole o link.', 'erro'); inp.value = ''; return; }
+    if (f.size > 14000000) { addMsg('Vídeo grande demais. Grave só uns 10 segundos.', 'erro'); inp.value = ''; return; }
+    var bolhaEu = addMsg('🎤 enviando pergunta por voz…', 'eu');
+    var r = new FileReader();
+    r.onload = function () {
+      var dados = String(r.result).split(',')[1] || '';
+      var tipo = f.type || 'video/quicktime';
+      if (tipo === 'video/quicktime') { tipo = 'video/mov'; }
+      historico.push({ role: 'user', parts: [{ inlineData: { mimeType: tipo, data: dados } }, { text: VOZ }] });
+      if (historico.length > 16) { historico = historico.slice(historico.length - 16); }
+      vozPend = { item: historico[historico.length - 1], bolha: bolhaEu };
+      inp.value = '';
+      chamar(addMsg('…', 'ia'), 0);
+    };
+    r.onerror = function () { bolhaEu.className = 'msg erro'; bolhaEu.innerHTML = 'Não consegui ler o vídeo.'; inp.value = ''; };
+    r.readAsDataURL(f);
+  }, false);
+  // depois da resposta: troca o vídeo do histórico pelo texto (não reenviar vídeo) e fala a resposta
+  function posResposta(txt) {
+    if (!vozPend) { return txt; }
+    var m = /^\s*\**Você disse:?\**\s*(.+)(\n|$)/i.exec(txt), disse = m ? m[1].replace(/^["“]|["”]$/g, '') : '';
+    if (m) { txt = txt.slice(m[0].length).replace(/^\s+/, '') || txt; }
+    vozPend.item.parts = [{ text: disse || '(pergunta por voz)' }];
+    vozPend.bolha.innerHTML = '🎤 ' + esc(disse || 'pergunta por voz');
+    vozPend = null;
+    falar(txt);
+    return txt;
+  }
+  function falhaVoz() {
+    if (vozPend) { vozPend.bolha.className = 'msg erro'; vozPend.bolha.innerHTML = '🎤 pergunta por voz (falhou)'; vozPend = null; }
+  }
+
   aoTocar($('btIA'), abrirChat, true);
   aoTocar($('fechar'), fecharChat, false);
   aoTocar($('limpar'), limpar, false);
@@ -405,6 +490,66 @@
   setInterval(clima, 1000 * 60 * 20);
 
   // recarrega de madrugada para nunca ficar travada
+  // ---------- pomodoro: toque inicia/pausa, segure 1,5 s zera ----------
+  var P = { estado: 'parado', fase: 'foco', fim: 0, resto: 25 * 60, ciclos: 0 };
+  function mmss(n) { return dois(Math.floor(n / 60)) + ':' + dois(n % 60); }
+  function pomoTela(seg) {
+    $('pT').innerHTML = mmss(seg);
+    var nome = P.fase === 'foco' ? 'Foco' : 'Pausa';
+    $('pL').innerHTML = P.estado === 'rodando' ? nome + ' · toque p/ pausar' :
+      (P.estado === 'pausado' ? nome + ' pausado · toque' : nome + ' · toque para iniciar');
+    $('pomo').className = P.estado === 'pausado' ? 'pausado' : (P.estado === 'rodando' ? P.fase : '');
+  }
+  function pomoIniciar(seg) { P.estado = 'rodando'; P.resto = seg; P.fim = Date.now() + seg * 1000; pomoTela(seg); }
+  function pomoToque() {
+    if (P.estado === 'rodando') { P.resto = Math.max(1, Math.ceil((P.fim - Date.now()) / 1000)); P.estado = 'pausado'; pomoTela(P.resto); return; }
+    if (P.estado === 'parado' && P.fase === 'foco') { falar('Foco de 25 minutos.'); }
+    pomoIniciar(P.resto);
+  }
+  function pomoZerar() { P = { estado: 'parado', fase: 'foco', fim: 0, resto: 25 * 60, ciclos: 0 }; pomoTela(P.resto); falar('Pomodoro zerado.'); }
+  function pomoTick() {
+    if (P.estado !== 'rodando') { return; }
+    var rest = Math.ceil((P.fim - Date.now()) / 1000);
+    if (rest > 0) { pomoTela(rest); return; }
+    if (P.fase === 'foco') {
+      P.ciclos++; P.fase = 'pausa';
+      var min = (P.ciclos % 4 === 0) ? 15 : 5;
+      falar('Pomodoro concluído. Pausa de ' + min + ' minutos.');
+      pomoIniciar(min * 60);
+    } else {
+      P.fase = 'foco'; P.estado = 'parado'; P.resto = 25 * 60; pomoTela(P.resto);
+      falar('A pausa acabou. Toque no pomodoro para focar de novo.');
+    }
+  }
+  (function () {
+    var el = $('pomo'), t0 = null, segurou = false, tocou = false;
+    el.addEventListener('touchstart', function () { tocou = true; segurou = false; t0 = setTimeout(function () { segurou = true; pomoZerar(); }, 1500); }, false);
+    el.addEventListener('touchend', function (ev) { clearTimeout(t0); ev.preventDefault(); if (!segurou) { pomoToque(); } }, false);
+    el.addEventListener('touchcancel', function () { clearTimeout(t0); }, false);
+    el.addEventListener('click', function () { if (!tocou) { pomoToque(); } }, false);
+  })();
+  pomoTela(P.resto);
+  setInterval(pomoTick, 1000);
+
+  // ---------- atualização automática (o ícone da Tela de Início guarda cópia velha) ----------
+  function checarVersao() {
+    var x = new XMLHttpRequest();
+    x.open('GET', location.pathname + '?chk=' + Date.now(), true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || x.status !== 200) { return; }
+      var m = /var VER = '([^']+)'/.exec(x.responseText);
+      if (!m || m[1] === VER) { return; }
+      var tent = null; try { tent = localStorage.getItem('upd_' + m[1]); } catch (e) {}
+      if (tent && Date.now() - parseInt(tent, 10) < 15 * 60000) { return; } // evita ficar recarregando
+      try { localStorage.setItem('upd_' + m[1], String(Date.now())); } catch (e) {}
+      if (P.estado === 'rodando' || $('chat').className) { return; } // não interrompe uso
+      location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+    };
+    x.send();
+  }
+  setTimeout(checarVersao, 8000);
+  setInterval(checarVersao, 30 * 60000);
+
   setInterval(function () { var d = new Date(); if (d.getHours() === 4 && d.getMinutes() === 0) { location.reload(); } }, 60000);
 })();
 </script>
