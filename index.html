@@ -115,6 +115,13 @@
   #pomo.foco { background:rgba(255,69,58,.38); } #pomo.pausa { background:rgba(48,209,88,.38); }
   #pomo.pausado { background:rgba(255,214,10,.30); }
   /* microfone do chat */
+  /* alerta visual do pomodoro (o alto-falante pode estar ruim) */
+  #alerta { position:fixed; top:0; left:0; right:0; bottom:0; z-index:9; display:none; text-align:center;
+    background:rgba(255,69,58,.92); -webkit-animation:pisca 1s ease-in-out infinite alternate; }
+  #alerta.pausa { background:rgba(48,209,88,.92); }
+  #alerta .a1 { font-size:64px; font-weight:700; margin-top:24%; }
+  #alerta .a2 { font-size:24px; margin-top:16px; color:rgba(255,255,255,.9); }
+  @-webkit-keyframes pisca { from { opacity:1; } to { opacity:.55; } }
   #mic { position:absolute; left:32px; top:26px; width:42px; height:42px; border-radius:21px; background:rgba(255,255,255,.22);
     text-align:center; }
   #mic svg { width:22px; height:22px; margin-top:10px; fill:#fff; }
@@ -182,6 +189,7 @@
     <div id="enviar">Enviar</div>
   </div>
 </div>
+<div id="alerta"><div class="a1" id="a1"></div><div class="a2">toque na tela para fechar</div></div>
 <div id="rodape">Voice Monkey · plano grátis, 200 disparos/mês<span id="atual"></span></div>
 
 <script>
@@ -192,7 +200,7 @@
   function dois(n) { return (n < 10 ? '0' : '') + n; }
   function $(id) { return document.getElementById(id); }
   var HASH = location.hash; // guardado antes de limpar o endereço
-  var VER = '2026-11-29d';
+  var VER = '2026-11-29e';
 
   // modo leve (sem desfoque) se o iPad ficar lento: abra com #lite uma vez
   try {
@@ -507,6 +515,13 @@
     pomoIniciar(P.resto);
   }
   function pomoZerar() { P = { estado: 'parado', fase: 'foco', fim: 0, resto: 25 * 60, ciclos: 0 }; pomoTela(P.resto); falar('Pomodoro zerado.'); }
+  function alerta(txt, cls) {
+    $('a1').innerHTML = txt; $('alerta').className = cls || ''; $('alerta').style.display = 'block';
+  }
+  (function () {
+    function fecha(ev) { if (ev) { ev.preventDefault(); } $('alerta').style.display = 'none'; }
+    $('alerta').addEventListener('touchend', fecha, false); $('alerta').addEventListener('click', fecha, false);
+  })();
   function pomoTick() {
     if (P.estado !== 'rodando') { return; }
     var rest = Math.ceil((P.fim - Date.now()) / 1000);
@@ -515,10 +530,12 @@
       P.ciclos++; P.fase = 'pausa';
       var min = (P.ciclos % 4 === 0) ? 15 : 5;
       falar('Pomodoro concluído. Pausa de ' + min + ' minutos.');
+      alerta('Pausa de ' + min + ' minutos', 'pausa');
       pomoIniciar(min * 60);
     } else {
       P.fase = 'foco'; P.estado = 'parado'; P.resto = 25 * 60; pomoTela(P.resto);
       falar('A pausa acabou. Toque no pomodoro para focar de novo.');
+      alerta('Pausa acabou · hora de focar', '');
     }
   }
   (function () {
