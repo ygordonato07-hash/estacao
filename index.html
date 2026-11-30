@@ -122,6 +122,8 @@
   #alerta .a1 { font-size:64px; font-weight:700; margin-top:24%; }
   #alerta .a2 { font-size:24px; margin-top:16px; color:rgba(255,255,255,.9); }
   @-webkit-keyframes pisca { from { opacity:1; } to { opacity:.55; } }
+  /* tela preta à noite: toque para acordar */
+  #preto { position:fixed; top:0; left:0; right:0; bottom:0; z-index:20; background:#000; display:none; }
   #mic { position:absolute; left:32px; top:26px; width:42px; height:42px; border-radius:21px; background:rgba(255,255,255,.22);
     text-align:center; }
   #mic svg { width:22px; height:22px; margin-top:10px; fill:#fff; }
@@ -189,6 +191,7 @@
     <div id="enviar">Enviar</div>
   </div>
 </div>
+<div id="preto"></div>
 <div id="alerta"><div class="a1" id="a1"></div><div class="a2">toque na tela para fechar</div></div>
 <div id="rodape">Voice Monkey · plano grátis, 200 disparos/mês<span id="atual"></span></div>
 
@@ -200,7 +203,7 @@
   function dois(n) { return (n < 10 ? '0' : '') + n; }
   function $(id) { return document.getElementById(id); }
   var HASH = location.hash; // guardado antes de limpar o endereço
-  var VER = '2026-11-29e';
+  var VER = '2026-11-29f';
 
   // modo leve (sem desfoque) se o iPad ficar lento: abra com #lite uma vez
   try {
@@ -516,6 +519,7 @@
   }
   function pomoZerar() { P = { estado: 'parado', fase: 'foco', fim: 0, resto: 25 * 60, ciclos: 0 }; pomoTela(P.resto); falar('Pomodoro zerado.'); }
   function alerta(txt, cls) {
+    $('preto').style.display = 'none'; ultimoToque = Date.now();
     $('a1').innerHTML = txt; $('alerta').className = cls || ''; $('alerta').style.display = 'block';
   }
   (function () {
@@ -564,6 +568,20 @@
     };
     x.send();
   }
+  // ---------- tela preta à noite (22h–6h) após 2 min sem toque ----------
+  var ultimoToque = Date.now();
+  document.addEventListener('touchstart', function () { ultimoToque = Date.now(); }, true);
+  (function () {
+    function acorda(ev) { if (ev) { ev.preventDefault(); ev.stopPropagation(); } $('preto').style.display = 'none'; ultimoToque = Date.now(); }
+    $('preto').addEventListener('touchend', acorda, false); $('preto').addEventListener('click', acorda, false);
+  })();
+  setInterval(function () {
+    var h = new Date().getHours(), noite = (h >= 22 || h < 6);
+    if (noite && Date.now() - ultimoToque > 120000 && !$('chat').className && $('alerta').style.display !== 'block') {
+      $('preto').style.display = 'block';
+    }
+  }, 10000);
+
   setTimeout(checarVersao, 8000);
   setInterval(checarVersao, 30 * 60000);
 
