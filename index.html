@@ -64,18 +64,48 @@
 
   /* botões estilo Central de Controle */
   #botoes { margin-top:24px; font-size:0; }
-  .bt { display:inline-block; vertical-align:top; width:31.5%; margin-right:2.75%; height:200px;
+  .bt { display:inline-block; vertical-align:top; width:23.5%; margin-right:2%; height:200px;
     -webkit-box-sizing:border-box; box-sizing:border-box; padding:24px 22px; font-size:16px;
     -webkit-transition:-webkit-transform .12s ease-out; }
   .bt:last-child { margin-right:0; }
   .bt.press { -webkit-transform:scale(.95); }
   .bt .circ { width:68px; height:68px; border-radius:34px; text-align:center; }
   .bt .circ svg { width:36px; height:36px; margin-top:16px; }
-  .bt .nome { font-size:24px; font-weight:600; margin-top:22px; }
+  .bt .nome { font-size:21px; font-weight:600; margin-top:22px; }
   .bt .st { font-size:16px; color:rgba(255,255,255,.75); margin-top:5px; height:20px; }
   .luz .circ { background:#ffcc00; } .abajur .circ { background:#ff9f0a; } .apagar .circ { background:rgba(255,255,255,.9); }
   .luz svg, .abajur svg { fill:#3a2a00; } .apagar svg { fill:#1c1c3a; }
   .bt.ok .st { color:#30d158; } .bt.erro .st { color:#ff6961; }
+  .ia .circ { background:-webkit-linear-gradient(135deg, #5e5ce6 0%, #bf5af2 55%, #ff6482 100%); }
+  .ia svg { fill:#fff; }
+
+  /* ===== chat com IA (painel de vidro por cima) ===== */
+  #chat { position:fixed; top:0; left:0; right:0; bottom:0; z-index:5; display:none;
+    background:rgba(12,10,30,.96); -webkit-backdrop-filter:blur(30px) saturate(150%); }
+  body.lite #chat { -webkit-backdrop-filter:none; background:rgba(14,12,32,.96); }
+  #chat.aberto { display:block; }
+  #chatTopo { position:absolute; top:0; left:0; right:0; height:76px; padding:0 28px;
+    border-bottom:1px solid rgba(255,255,255,.12); }
+  #chatTopo .tit { font-size:24px; font-weight:600; line-height:76px; }
+  #chatTopo .tit small { font-size:15px; font-weight:400; color:rgba(255,255,255,.6); margin-left:10px; }
+  #fechar, #limpar { position:absolute; top:16px; height:44px; line-height:44px; padding:0 18px; border-radius:22px;
+    font-size:17px; font-weight:600; background:rgba(255,255,255,.16); }
+  #fechar { right:24px; } #limpar { right:130px; color:rgba(255,255,255,.8); font-weight:400; }
+  #msgs { position:absolute; top:77px; left:0; right:0; bottom:96px; overflow-y:scroll;
+    -webkit-overflow-scrolling:touch; padding:20px 28px; -webkit-box-sizing:border-box; box-sizing:border-box; }
+  .msg { display:table; max-width:78%; padding:14px 18px; border-radius:22px; font-size:19px; line-height:1.45; margin-bottom:12px;
+    -webkit-user-select:text; word-wrap:break-word; }
+  .msg.eu { margin-left:auto; background:#0a84ff; border-bottom-right-radius:6px; }
+  .msg.ia { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.18); border-bottom-left-radius:6px; }
+  .msg.erro { background:rgba(255,69,58,.25); }
+  .msg.dica { max-width:100%; background:none; color:rgba(255,255,255,.6); font-size:17px; text-align:center; }
+  #barra { position:absolute; left:0; right:0; bottom:0; height:96px; padding:18px 24px;
+    -webkit-box-sizing:border-box; box-sizing:border-box; border-top:1px solid rgba(255,255,255,.12); }
+  #pergunta { width:100%; height:58px; -webkit-box-sizing:border-box; box-sizing:border-box; padding:0 120px 0 22px;
+    border-radius:29px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.12); color:#fff;
+    font-size:19px; -webkit-appearance:none; outline:none; }
+  #enviar { position:absolute; right:32px; top:26px; height:42px; line-height:42px; padding:0 22px; border-radius:21px;
+    background:#0a84ff; font-size:17px; font-weight:600; }
 
   #aviso { margin-top:20px; padding:16px 22px; font-size:17px; line-height:1.5; display:none; }
   #rodape { position:fixed; left:40px; right:40px; bottom:16px; font-size:13px; color:rgba(255,255,255,.55); z-index:1; }
@@ -117,9 +147,23 @@
       <div class="circ"><svg viewBox="0 0 24 24"><path d="M14.5 2.5A9.5 9.5 0 1 0 21.5 17 8 8 0 0 1 14.5 2.5z"/></svg></div>
       <div class="nome">Apagar tudo</div><div class="st">Luz e abajur</div>
     </div>
+    <div class="bt glass ia" id="btIA">
+      <div class="circ"><svg viewBox="0 0 24 24"><path d="M12 2l1.9 5.6L19.5 9.5 13.9 11.4 12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.95 2.55L22.5 17.5l-2.55.95L19 21l-.95-2.55L15.5 17.5l2.55-.95z"/></svg></div>
+      <div class="nome">Perguntar</div><div class="st">IA · Gemini</div>
+    </div>
   </div>
 
   <div id="aviso" class="glass"></div>
+</div>
+
+<div id="chat">
+  <div id="chatTopo"><div class="tit">Perguntar à IA<small id="modeloNome"></small></div>
+    <div id="limpar">Limpar</div><div id="fechar">Fechar</div></div>
+  <div id="msgs"></div>
+  <div id="barra">
+    <input id="pergunta" type="text" placeholder="Escreva sua pergunta…" autocomplete="off" autocorrect="on">
+    <div id="enviar">Enviar</div>
+  </div>
 </div>
 <div id="rodape">Voice Monkey · plano grátis, 200 disparos/mês<span id="atual"></span></div>
 
@@ -130,11 +174,12 @@
   var MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   function dois(n) { return (n < 10 ? '0' : '') + n; }
   function $(id) { return document.getElementById(id); }
+  var HASH = location.hash; // guardado antes de limpar o endereço
 
   // modo leve (sem desfoque) se o iPad ficar lento: abra com #lite uma vez
   try {
-    if (/lite/.test(location.hash)) { localStorage.setItem('lite', '1'); }
-    if (/full/.test(location.hash)) { localStorage.removeItem('lite'); }
+    if (/lite/.test(HASH)) { localStorage.setItem('lite', '1'); }
+    if (/full/.test(HASH)) { localStorage.removeItem('lite'); }
     if (localStorage.getItem('lite')) { document.body.className += ' lite'; }
   } catch (e) {}
 
@@ -154,7 +199,7 @@
 
   // ---------- chave do Voice Monkey (fica só neste iPad) ----------
   var token = null;
-  var m = /[#&]t=([^&]+)/.exec(location.hash);
+  var m = /[#&]t=([^&]+)/.exec(HASH);
   if (m) {
     token = decodeURIComponent(m[1]);
     try { localStorage.setItem('vm_t', token); } catch (e) {}
@@ -185,18 +230,117 @@
     st.innerHTML = 'Enviando…';
     img.src = url; // chamada simples: o Safari antigo não bloqueia
   }
+  // toque rápido e confiável no Safari antigo (evita o atraso de 300 ms do clique)
+  function aoTocar(el, fn, comPress) {
+    var tocou = false;
+    el.addEventListener('touchstart', function () { tocou = true; if (comPress) { el.className += ' press'; } }, false);
+    el.addEventListener('touchcancel', function () { el.className = el.className.replace(' press', ''); }, false);
+    el.addEventListener('touchend', function (ev) {
+      el.className = el.className.replace(' press', ''); ev.preventDefault(); fn();
+    }, false);
+    el.addEventListener('click', function () { if (!tocou) { fn(); } }, false); // teste no PC
+  }
   var bts = document.querySelectorAll('.bt');
   for (var i = 0; i < bts.length; i++) {
     (function (el) {
-      var tocou = false;
-      el.addEventListener('touchstart', function () { tocou = true; el.className += ' press'; }, false);
-      el.addEventListener('touchcancel', function () { el.className = el.className.replace(' press', ''); }, false);
-      el.addEventListener('touchend', function (ev) {
-        el.className = el.className.replace(' press', ''); ev.preventDefault(); disparar(el);
-      }, false);
-      el.addEventListener('click', function () { if (!tocou) { disparar(el); } }, false); // teste no PC
+      if (el.getAttribute('data-dev')) { aoTocar(el, function () { disparar(el); }, true); }
     })(bts[i]);
   }
+
+  // ---------- chat com IA (Gemini, cota grátis) ----------
+  // A chave vem do fim do endereço (#g=CHAVE) e fica só neste iPad, como a do Voice Monkey.
+  var gkey = null;
+  var mg = /[#&]g=([^&]+)/.exec(HASH);
+  if (mg) {
+    gkey = decodeURIComponent(mg[1]);
+    try { localStorage.setItem('gm_k', gkey); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  } else {
+    try { gkey = localStorage.getItem('gm_k'); } catch (e) {}
+  }
+  // modelos grátis, do melhor limite diário para o reserva (nov/2026)
+  var MODELOS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+  var mi = 0;
+  try { var salvo = parseInt(localStorage.getItem('gm_mi'), 10); if (salvo >= 0 && salvo < MODELOS.length) { mi = salvo; } } catch (e) {}
+  var historico = [];
+  var ocupado = false;
+  var SISTEMA = 'Você é o assistente de uma estação de mesa num iPad. Responda em português do Brasil, de forma direta e curta ' +
+    '(no máximo 6 linhas, sem tabelas e sem markdown complexo). Se não tiver certeza, diga que não tem certeza. ' +
+    'Hoje é ' + new Date().toLocaleDateString('pt-BR') + '. O usuário mora em Osasco, SP.';
+
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function fmt(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
+  function addMsg(txt, cls) {
+    var d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = fmt(txt);
+    $('msgs').appendChild(d); $('msgs').scrollTop = $('msgs').scrollHeight; return d;
+  }
+  function abrirChat() {
+    $('chat').className = 'aberto';
+    $('modeloNome').innerHTML = MODELOS[mi];
+    if (!$('msgs').childNodes.length) {
+      addMsg(gkey ? 'Pergunte o que quiser. As conversas não ficam salvas.' :
+        'Falta a chave do Gemini. Abra a estação uma vez com #g=SUA_CHAVE no fim do endereço.', 'dica');
+    }
+  }
+  function fecharChat() { $('chat').className = ''; $('pergunta').blur(); }
+  function limpar() { historico = []; $('msgs').innerHTML = ''; abrirChat(); }
+
+  function perguntar() {
+    var q = $('pergunta').value.replace(/^\s+|\s+$/g, '');
+    if (!q || ocupado) { return; }
+    if (!gkey) { addMsg('Falta a chave do Gemini (#g=SUA_CHAVE).', 'erro'); return; }
+    $('pergunta').value = '';
+    addMsg(q, 'eu');
+    historico.push({ role: 'user', parts: [{ text: q }] });
+    if (historico.length > 16) { historico = historico.slice(historico.length - 16); }
+    chamar(addMsg('…', 'ia'), 0);
+  }
+  function chamar(bolha, tentativas) {
+    ocupado = true;
+    var x = new XMLHttpRequest();
+    x.open('POST', 'https://generativelanguage.googleapis.com/v1beta/models/' + MODELOS[mi] +
+      ':generateContent?key=' + encodeURIComponent(gkey), true);
+    // text/plain = chamada simples; o Google aceita e o Safari antigo não bloqueia
+    x.setRequestHeader('Content-Type', 'text/plain');
+    x.timeout = 45000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      ocupado = false;
+      var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status === 200 && j && j.candidates && j.candidates[0] && j.candidates[0].content) {
+        var partes = j.candidates[0].content.parts || [], txt = '';
+        for (var k = 0; k < partes.length; k++) { if (partes[k].text && !partes[k].thought) { txt += partes[k].text; } }
+        if (!txt) { txt = '(sem resposta)'; }
+        bolha.innerHTML = fmt(txt);
+        historico.push({ role: 'model', parts: [{ text: txt }] });
+      } else if ((x.status === 404 || x.status === 429) && tentativas < MODELOS.length - 1) {
+        // modelo indisponível ou limite do dia: tenta o próximo modelo grátis
+        mi = (mi + 1) % MODELOS.length;
+        try { localStorage.setItem('gm_mi', String(mi)); } catch (e) {}
+        $('modeloNome').innerHTML = MODELOS[mi];
+        chamar(bolha, tentativas + 1);
+        return;
+      } else {
+        var m = (j && j.error && j.error.message) ? j.error.message : ('erro ' + x.status);
+        if (x.status === 0) { m = 'Sem conexão com a IA. Confira a internet.'; }
+        if (x.status === 429) { m = 'Limite grátis do dia atingido. Volta a funcionar amanhã.'; }
+        bolha.className = 'msg erro'; bolha.innerHTML = esc(m);
+        historico.pop();
+      }
+      $('msgs').scrollTop = $('msgs').scrollHeight;
+    };
+    x.ontimeout = function () { ocupado = false; bolha.className = 'msg erro'; bolha.innerHTML = 'A IA demorou demais. Tente de novo.'; historico.pop(); };
+    x.send(JSON.stringify({
+      systemInstruction: { parts: [{ text: SISTEMA }] },
+      contents: historico,
+      generationConfig: { maxOutputTokens: 600, temperature: 0.6 }
+    }));
+  }
+  aoTocar($('btIA'), abrirChat, true);
+  aoTocar($('fechar'), fecharChat, false);
+  aoTocar($('limpar'), limpar, false);
+  aoTocar($('enviar'), perguntar, false);
+  $('pergunta').addEventListener('keydown', function (e) { if (e.keyCode === 13) { e.preventDefault(); perguntar(); } }, false);
 
   // ---------- clima (Open-Meteo, sem chave) ----------
   var COD = {0:'Céu limpo',1:'Quase limpo',2:'Parcialmente nublado',3:'Nublado',45:'Neblina',48:'Neblina',
