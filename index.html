@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Estação">
+<title>Estação</title>
+<style>
+  /* ===== Visual inspirado no Liquid Glass (iOS 26/27), feito só com o que o Safari 9 suporta ===== */
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; }
+  body {
+    color:#fff;
+    font-family:-apple-system, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    -webkit-user-select:none; -webkit-touch-callout:none;
+    -webkit-tap-highlight-color:rgba(0,0,0,0);
+    background:#141024;
+  }
+
+  /* papel de parede: manchas de cor suaves, estático (sem animação, para poupar o iPad 2) */
+  #bg { position:fixed; top:0; left:0; right:0; bottom:0; z-index:0;
+    background:
+      -webkit-radial-gradient(18% 22%, circle, rgba(255,120,80,.85) 0%, rgba(255,120,80,0) 42%),
+      -webkit-radial-gradient(85% 18%, circle, rgba(120,90,255,.85) 0%, rgba(120,90,255,0) 45%),
+      -webkit-radial-gradient(70% 85%, circle, rgba(0,190,220,.75) 0%, rgba(0,190,220,0) 45%),
+      -webkit-radial-gradient(10% 90%, circle, rgba(255,60,150,.65) 0%, rgba(255,60,150,0) 40%),
+      -webkit-linear-gradient(135deg, #1d1538 0%, #0f1a33 100%);
+  }
+  body.noite #bg { -webkit-filter:brightness(.45) saturate(.8); }
+
+  #wrap { position:relative; z-index:1; padding:34px 40px 0; height:100%; -webkit-box-sizing:border-box; box-sizing:border-box; }
+
+  /* relógio estilo tela bloqueada */
+  #data { font-size:24px; font-weight:600; letter-spacing:.2px; color:rgba(255,255,255,.92);
+    text-shadow:0 1px 8px rgba(0,0,0,.25); }
+  #hora { font-size:150px; font-weight:700; line-height:.95; letter-spacing:-4px; margin-top:2px;
+    color:rgba(255,255,255,.96); text-shadow:0 2px 24px rgba(0,0,0,.25); }
+
+  /* vidro */
+  .glass {
+    position:relative;
+    background:rgba(255,255,255,.16);
+    -webkit-backdrop-filter:blur(22px) saturate(170%);
+    border-radius:30px;
+    border:1px solid rgba(255,255,255,.32);
+    box-shadow:0 10px 30px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.45);
+    overflow:hidden; /* reduz o defeito de borda do blur no iOS 9.3 */
+  }
+  /* brilho de "vidro líquido" na borda de cima */
+  .glass:before { content:''; position:absolute; left:0; right:0; top:0; height:50%;
+    background:-webkit-linear-gradient(top, rgba(255,255,255,.18) 0%, rgba(255,255,255,0) 100%);
+    pointer-events:none; }
+  body.lite .glass { -webkit-backdrop-filter:none; background:rgba(40,36,70,.72); }
+
+  /* widget de clima */
+  #clima { margin-top:26px; padding:20px 26px; display:-webkit-box; display:-webkit-flex; display:flex;
+    -webkit-align-items:center; align-items:center; }
+  #clima .ico { width:64px; height:64px; margin-right:18px; -webkit-flex:none; flex:none; }
+  #clima .temp { font-size:58px; font-weight:300; letter-spacing:-1px; margin-right:22px; }
+  #clima .txt { font-size:19px; line-height:1.45; color:rgba(255,255,255,.88); }
+  #clima .txt b { font-weight:600; color:#fff; font-size:21px; }
+
+  /* botões estilo Central de Controle */
+  #botoes { margin-top:24px; font-size:0; }
+  .bt { display:inline-block; vertical-align:top; width:31.5%; margin-right:2.75%; height:200px;
+    -webkit-box-sizing:border-box; box-sizing:border-box; padding:24px 22px; font-size:16px;
+    -webkit-transition:-webkit-transform .12s ease-out; }
+  .bt:last-child { margin-right:0; }
+  .bt.press { -webkit-transform:scale(.95); }
+  .bt .circ { width:68px; height:68px; border-radius:34px; text-align:center; }
+  .bt .circ svg { width:36px; height:36px; margin-top:16px; }
+  .bt .nome { font-size:24px; font-weight:600; margin-top:22px; }
+  .bt .st { font-size:16px; color:rgba(255,255,255,.75); margin-top:5px; height:20px; }
+  .luz .circ { background:#ffcc00; } .abajur .circ { background:#ff9f0a; } .apagar .circ { background:rgba(255,255,255,.9); }
+  .luz svg, .abajur svg { fill:#3a2a00; } .apagar svg { fill:#1c1c3a; }
+  .bt.ok .st { color:#30d158; } .bt.erro .st { color:#ff6961; }
+
+  #aviso { margin-top:20px; padding:16px 22px; font-size:17px; line-height:1.5; display:none; }
+  #rodape { position:fixed; left:40px; right:40px; bottom:16px; font-size:13px; color:rgba(255,255,255,.55); z-index:1; }
+  #rodape span { float:right; }
+
+  /* retrato (iPad em pé) */
+  @media (orientation:portrait) {
+    #wrap { padding-top:110px; }
+    #hora { font-size:180px; }
+    #clima { margin-top:40px; }
+    #botoes { margin-top:32px; }
+    #botoes .bt { height:230px; padding:26px 18px; }
+    .bt .nome { font-size:21px; }
+  }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="wrap">
+  <div id="data">&nbsp;</div>
+  <div id="hora">--:--</div>
+
+  <div id="clima" class="glass">
+    <svg class="ico" viewBox="0 0 64 64" id="cIco"></svg>
+    <div class="temp" id="cTemp">--°</div>
+    <div class="txt" id="cTxt"><b>Osasco</b><br>carregando…</div>
+  </div>
+
+  <div id="botoes">
+    <div class="bt glass luz" data-dev="ligar-luz-quarto-dn8pf">
+      <div class="circ"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1z"/></svg></div>
+      <div class="nome">Acender luz</div><div class="st">Quarto</div>
+    </div>
+    <div class="bt glass abajur" data-dev="ligar-abajur-hucws">
+      <div class="circ"><svg viewBox="0 0 24 24"><path d="M7 2h10l3 9H4l3-9zm4 10h2v7h3v2H8v-2h3v-7z"/></svg></div>
+      <div class="nome">Acender abajur</div><div class="st">Quarto</div>
+    </div>
+    <div class="bt glass apagar" data-dev="desligar-luz-quarto-vfezc">
+      <div class="circ"><svg viewBox="0 0 24 24"><path d="M14.5 2.5A9.5 9.5 0 1 0 21.5 17 8 8 0 0 1 14.5 2.5z"/></svg></div>
+      <div class="nome">Apagar tudo</div><div class="st">Luz e abajur</div>
+    </div>
+  </div>
+
+  <div id="aviso" class="glass"></div>
+</div>
+<div id="rodape">Voice Monkey · plano grátis, 200 disparos/mês<span id="atual"></span></div>
+
+<script>
+// ES5 de propósito: roda no Safari 9 (iPad 2, iOS 9.3.5).
+(function () {
+  var DIAS = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+  var MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  function dois(n) { return (n < 10 ? '0' : '') + n; }
+  function $(id) { return document.getElementById(id); }
+
+  // modo leve (sem desfoque) se o iPad ficar lento: abra com #lite uma vez
+  try {
+    if (/lite/.test(location.hash)) { localStorage.setItem('lite', '1'); }
+    if (/full/.test(location.hash)) { localStorage.removeItem('lite'); }
+    if (localStorage.getItem('lite')) { document.body.className += ' lite'; }
+  } catch (e) {}
+
+  // ---------- relógio ----------
+  function relogio() {
+    var d = new Date(), h = d.getHours();
+    $('hora').innerHTML = dois(h) + ':' + dois(d.getMinutes());
+    var dia = DIAS[d.getDay()];
+    $('data').innerHTML = dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' + d.getDate() + ' de ' + MESES[d.getMonth()];
+    // fundo mais escuro à noite (22h–6h)
+    var noite = (h >= 22 || h < 6);
+    if (noite && !/noite/.test(document.body.className)) { document.body.className += ' noite'; }
+    if (!noite) { document.body.className = document.body.className.replace(' noite', ''); }
+  }
+  relogio();
+  setInterval(relogio, 5000);
+
+  // ---------- chave do Voice Monkey (fica só neste iPad) ----------
+  var token = null;
+  var m = /[#&]t=([^&]+)/.exec(location.hash);
+  if (m) {
+    token = decodeURIComponent(m[1]);
+    try { localStorage.setItem('vm_t', token); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  } else {
+    try { token = localStorage.getItem('vm_t'); } catch (e) {}
+  }
+  if (!token) {
+    $('aviso').style.display = 'block';
+    $('aviso').innerHTML = 'Falta a chave do Voice Monkey. Abra esta página uma vez com <b>#t=SUA_CHAVE</b> no fim do endereço.';
+  }
+
+  // ---------- botões ----------
+  function disparar(el) {
+    var st = el.querySelector('.st'), orig = st.getAttribute('data-orig') || st.innerHTML;
+    st.setAttribute('data-orig', orig);
+    function mostra(txt, cls) {
+      st.innerHTML = txt; el.className = el.className.replace(/ (ok|erro)/g, '') + (cls ? ' ' + cls : '');
+      setTimeout(function () { st.innerHTML = orig; el.className = el.className.replace(/ (ok|erro)/g, ''); }, 3500);
+    }
+    if (!token) { mostra('sem chave', 'erro'); return; }
+    var url = 'https://api-v3.voicemonkey.io/trigger?token=' + encodeURIComponent(token) +
+              '&device=' + encodeURIComponent(el.getAttribute('data-dev')) + '&_=' + Date.now();
+    var img = new Image(), feito = false;
+    function fim(txt, cls) { if (!feito) { feito = true; mostra(txt, cls); } }
+    img.onload = img.onerror = function () { fim('Enviado ✓', 'ok'); }; // resposta não é imagem: "erro" é o normal
+    setTimeout(function () { fim('Sem resposta', 'erro'); }, 8000);
+    st.innerHTML = 'Enviando…';
+    img.src = url; // chamada simples: o Safari antigo não bloqueia
+  }
+  var bts = document.querySelectorAll('.bt');
+  for (var i = 0; i < bts.length; i++) {
+    (function (el) {
+      var tocou = false;
+      el.addEventListener('touchstart', function () { tocou = true; el.className += ' press'; }, false);
+      el.addEventListener('touchcancel', function () { el.className = el.className.replace(' press', ''); }, false);
+      el.addEventListener('touchend', function (ev) {
+        el.className = el.className.replace(' press', ''); ev.preventDefault(); disparar(el);
+      }, false);
+      el.addEventListener('click', function () { if (!tocou) { disparar(el); } }, false); // teste no PC
+    })(bts[i]);
+  }
+
+  // ---------- clima (Open-Meteo, sem chave) ----------
+  var COD = {0:'Céu limpo',1:'Quase limpo',2:'Parcialmente nublado',3:'Nublado',45:'Neblina',48:'Neblina',
+    51:'Garoa fraca',53:'Garoa',55:'Garoa forte',61:'Chuva fraca',63:'Chuva',65:'Chuva forte',
+    80:'Pancadas fracas',81:'Pancadas de chuva',82:'Pancadas fortes',95:'Trovoadas',96:'Trovoadas',99:'Trovoadas'};
+  var SOL = '<circle cx="32" cy="32" r="12" fill="#ffd60a"/><g stroke="#ffd60a" stroke-width="4" stroke-linecap="round">' +
+    '<line x1="32" y1="6" x2="32" y2="12"/><line x1="32" y1="52" x2="32" y2="58"/><line x1="6" y1="32" x2="12" y2="32"/>' +
+    '<line x1="52" y1="32" x2="58" y2="32"/><line x1="13" y1="13" x2="17" y2="17"/><line x1="47" y1="47" x2="51" y2="51"/>' +
+    '<line x1="13" y1="51" x2="17" y2="47"/><line x1="47" y1="17" x2="51" y2="13"/></g>';
+  var LUA = '<path d="M38 10a22 22 0 1 0 16 34A18 18 0 0 1 38 10z" fill="#e5e5ea"/>';
+  var NUVEM = '<path d="M20 48h26a10 10 0 0 0 0-20 14 14 0 0 0-27 3 9 9 0 0 0 1 17z" fill="#f2f2f7"/>';
+  var CHUVA = NUVEM + '<g stroke="#64d2ff" stroke-width="3.5" stroke-linecap="round"><line x1="24" y1="52" x2="21" y2="60"/>' +
+    '<line x1="34" y1="52" x2="31" y2="60"/><line x1="44" y1="52" x2="41" y2="60"/></g>';
+  function icone(c, dia) {
+    if (c === 0 || c === 1) { return dia ? SOL : LUA; }
+    if (c === 2) { return (dia ? '<g transform="translate(-6,-8) scale(.8)">' + SOL + '</g>' : '<g transform="translate(-4,-6) scale(.8)">' + LUA + '</g>') + NUVEM; }
+    if (c >= 51) { return CHUVA; }
+    return NUVEM;
+  }
+  function clima() {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'https://api.open-meteo.com/v1/forecast?latitude=-23.53&longitude=-46.79' +
+      '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=America%2FSao_Paulo&forecast_days=1', true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      if (x.status !== 200) { $('cTxt').innerHTML = '<b>Osasco</b><br>clima indisponível'; return; }
+      try {
+        var j = JSON.parse(x.responseText), c = j.current, d = j.daily;
+        $('cIco').innerHTML = icone(c.weather_code, c.is_day === 1);
+        $('cTemp').innerHTML = Math.round(c.temperature_2m) + '°';
+        var ch = d.precipitation_probability_max[0];
+        $('cTxt').innerHTML = '<b>Osasco</b> · ' + (COD[c.weather_code] || '') + '<br>Mín. ' +
+          Math.round(d.temperature_2m_min[0]) + '° · Máx. ' + Math.round(d.temperature_2m_max[0]) + '°' +
+          (ch != null ? ' · Chuva ' + ch + '%' : '');
+        var t = new Date(); $('atual').innerHTML = 'clima às ' + dois(t.getHours()) + ':' + dois(t.getMinutes());
+      } catch (e) { $('cTxt').innerHTML = '<b>Osasco</b><br>clima indisponível'; }
+    };
+    x.send();
+  }
+  clima();
+  setInterval(clima, 1000 * 60 * 20);
+
+  // recarrega de madrugada para nunca ficar travada
+  setInterval(function () { var d = new Date(); if (d.getHours() === 4 && d.getMinutes() === 0) { location.reload(); } }, 60000);
+})();
+</script>
+</body>
+</html>
