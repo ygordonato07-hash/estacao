@@ -123,7 +123,21 @@
   #alerta .a2 { font-size:24px; margin-top:16px; color:rgba(255,255,255,.9); }
   @-webkit-keyframes pisca { from { opacity:1; } to { opacity:.55; } }
   /* tela preta à noite: toque para acordar */
-  #preto { position:fixed; top:0; left:0; right:0; bottom:0; z-index:20; background:#000; display:none; }
+  #preto { position:fixed; top:0; left:0; right:0; bottom:0; z-index:20; background:#000; display:none; text-align:center; }
+  #pBox { position:absolute; left:0; right:0; top:50%; margin-top:-21vw; -webkit-transition:-webkit-transform 2s ease; }
+  #pHora { font-size:24vw; font-weight:200; letter-spacing:-.6vw; line-height:1; opacity:.42;
+    background:-webkit-linear-gradient(top, #ff9f6b 0%, #ff4f7b 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    color:#ff7a6b; }
+  #pData { font-size:2.6vw; font-weight:500; letter-spacing:.35vw; text-transform:uppercase; color:#ff8a70; opacity:.32; margin-top:1.5vw; }
+  #pClima { font-size:2.2vw; font-weight:300; color:#ff8a70; opacity:.26; margin-top:.8vw; }
+  @media (orientation:portrait) { #pBox { margin-top:-24vw; } #pHora { font-size:30vw; } #pData { font-size:3.4vw; } #pClima { font-size:3vw; } }
+  /* próximas horas */
+  #horas { margin-top:20px; padding:12px 18px; white-space:nowrap; font-size:0; }
+  #horas .h { display:inline-block; width:16.66%; text-align:center; vertical-align:top; font-size:16px; }
+  #horas .hh { color:rgba(255,255,255,.7); font-size:15px; }
+  #horas svg { width:34px; height:34px; display:block; margin:4px auto 2px; }
+  #horas .ht { font-size:20px; font-weight:600; }
+  #horas .hc { font-size:13px; color:#64d2ff; height:16px; }
   #mic { position:absolute; left:32px; top:26px; width:42px; height:42px; border-radius:21px; background:rgba(255,255,255,.22);
     text-align:center; }
   #mic svg { width:22px; height:22px; margin-top:10px; fill:#fff; }
@@ -177,6 +191,7 @@
     </div>
   </div>
 
+  <div id="horas" class="glass" style="display:none"></div>
   <div id="aviso" class="glass"></div>
 </div>
 
@@ -191,7 +206,7 @@
     <div id="enviar">Enviar</div>
   </div>
 </div>
-<div id="preto"></div>
+<div id="preto"><div id="pBox"><div id="pHora">--:--</div><div id="pData"></div><div id="pClima"></div></div></div>
 <div id="alerta"><div class="a1" id="a1"></div><div class="a2">toque na tela para fechar</div></div>
 <div id="rodape">Voice Monkey · plano grátis, 200 disparos/mês<span id="atual"></span></div>
 
@@ -203,7 +218,7 @@
   function dois(n) { return (n < 10 ? '0' : '') + n; }
   function $(id) { return document.getElementById(id); }
   var HASH = location.hash; // guardado antes de limpar o endereço
-  var VER = '2026-11-29f';
+  var VER = '2026-11-30a';
 
   // modo leve (sem desfoque) se o iPad ficar lento: abra com #lite uma vez
   try {
@@ -218,6 +233,13 @@
     $('hora').innerHTML = dois(h) + ':' + dois(d.getMinutes());
     var dia = DIAS[d.getDay()];
     $('data').innerHTML = dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' + d.getDate() + ' de ' + MESES[d.getMonth()];
+    $('pHora').innerHTML = dois(h) + ':' + dois(d.getMinutes());
+    $('pData').innerHTML = dia.split('-')[0] + ' · ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3);
+    // desloca o relógio de descanso um pouco a cada minuto (evita marcar a tela)
+    if (d.getMinutes() !== relogio.ult) {
+      relogio.ult = d.getMinutes();
+      $('pBox').style.webkitTransform = 'translate(' + Math.round(Math.random() * 40 - 20) + 'px,' + Math.round(Math.random() * 40 - 20) + 'px)';
+    }
     // fundo mais escuro à noite (22h–6h)
     var noite = (h >= 22 || h < 6);
     if (noite && !/noite/.test(document.body.className)) { document.body.className += ' noite'; }
@@ -476,11 +498,29 @@
     if (c >= 51) { return CHUVA; }
     return NUVEM;
   }
+  // próximas horas: 6 marcos, de 2 em 2 horas a partir da próxima hora
+  function horas(hr) {
+    if (!hr || !hr.time) { return; }
+    var a = new Date(), alvo = a.getFullYear() + '-' + dois(a.getMonth() + 1) + '-' + dois(a.getDate()) + 'T' + dois(a.getHours()) + ':00';
+    var i0 = -1;
+    for (var i = 0; i < hr.time.length; i++) { if (hr.time[i] > alvo) { i0 = i; break; } }
+    if (i0 < 0) { return; }
+    var html = '';
+    for (var k = 0; k < 6; k++) {
+      var i2 = i0 + k * 2; if (i2 >= hr.time.length) { break; }
+      var p = hr.precipitation_probability ? hr.precipitation_probability[i2] : null;
+      html += '<div class="h"><div class="hh">' + hr.time[i2].slice(11, 13) + 'h</div>' +
+        '<svg viewBox="0 0 64 64">' + icone(hr.weather_code[i2], hr.is_day[i2] === 1) + '</svg>' +
+        '<div class="ht">' + Math.round(hr.temperature_2m[i2]) + '°</div>' +
+        '<div class="hc">' + (p != null && p >= 20 ? p + '%' : '') + '</div></div>';
+    }
+    $('horas').innerHTML = html; $('horas').style.display = 'block';
+  }
   function clima() {
     var x = new XMLHttpRequest();
     x.open('GET', 'https://api.open-meteo.com/v1/forecast?latitude=-23.53&longitude=-46.79' +
-      '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
-      '&timezone=America%2FSao_Paulo&forecast_days=1', true);
+      '&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=America%2FSao_Paulo&forecast_days=2', true);
     x.onreadystatechange = function () {
       if (x.readyState !== 4) { return; }
       if (x.status !== 200) { $('cTxt').innerHTML = '<b>Osasco</b><br>clima indisponível'; return; }
@@ -492,6 +532,8 @@
         $('cTxt').innerHTML = '<b>Osasco</b> · ' + (COD[c.weather_code] || '') + '<br>Mín. ' +
           Math.round(d.temperature_2m_min[0]) + '° · Máx. ' + Math.round(d.temperature_2m_max[0]) + '°' +
           (ch != null ? ' · Chuva ' + ch + '%' : '');
+        $('pClima').innerHTML = Math.round(c.temperature_2m) + '° · ' + (COD[c.weather_code] || '');
+        horas(j.hourly);
         var t = new Date(); $('atual').innerHTML = 'clima às ' + dois(t.getHours()) + ':' + dois(t.getMinutes());
       } catch (e) { $('cTxt').innerHTML = '<b>Osasco</b><br>clima indisponível'; }
     };
