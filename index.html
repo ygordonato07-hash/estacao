@@ -30,12 +30,12 @@
   }
   body.noite #bg { -webkit-filter:brightness(.45) saturate(.8); }
 
-  #wrap { position:relative; z-index:1; padding:34px 40px 0; height:100%; -webkit-box-sizing:border-box; box-sizing:border-box; }
+  #wrap { position:relative; z-index:1; padding:24px 40px 0; height:100%; -webkit-box-sizing:border-box; box-sizing:border-box; }
 
   /* relógio estilo tela bloqueada */
   #data { font-size:24px; font-weight:600; letter-spacing:.2px; color:rgba(255,255,255,.92);
     text-shadow:0 1px 8px rgba(0,0,0,.25); }
-  #hora { font-size:150px; font-weight:700; line-height:.95; letter-spacing:-4px; margin-top:2px;
+  #hora { font-size:128px; font-weight:700; line-height:.95; letter-spacing:-4px; margin-top:2px;
     color:rgba(255,255,255,.96); text-shadow:0 2px 24px rgba(0,0,0,.25); }
 
   /* vidro */
@@ -55,23 +55,23 @@
   body.lite .glass { -webkit-backdrop-filter:none; background:rgba(40,36,70,.72); }
 
   /* widget de clima */
-  #clima { margin-top:26px; padding:20px 26px; display:-webkit-box; display:-webkit-flex; display:flex;
+  #clima { margin-top:20px; padding:16px 26px; display:-webkit-box; display:-webkit-flex; display:flex;
     -webkit-align-items:center; align-items:center; }
   #clima .ico { width:64px; height:64px; margin-right:18px; -webkit-flex:none; flex:none; }
-  #clima .temp { font-size:58px; font-weight:300; letter-spacing:-1px; margin-right:22px; }
+  #clima .temp { font-size:52px; font-weight:300; letter-spacing:-1px; margin-right:22px; }
   #clima .txt { font-size:19px; line-height:1.45; color:rgba(255,255,255,.88); }
   #clima .txt b { font-weight:600; color:#fff; font-size:21px; }
 
   /* botões estilo Central de Controle */
-  #botoes { margin-top:24px; font-size:0; }
-  .bt { display:inline-block; vertical-align:top; width:23.5%; margin-right:2%; height:200px;
-    -webkit-box-sizing:border-box; box-sizing:border-box; padding:24px 22px; font-size:16px;
+  #botoes { margin-top:20px; font-size:0; white-space:nowrap; }
+  .bt { display:inline-block; vertical-align:top; width:22.9%; margin-right:2.6%; height:176px;
+    -webkit-box-sizing:border-box; box-sizing:border-box; padding:20px 20px; font-size:16px;
     -webkit-transition:-webkit-transform .12s ease-out; }
   .bt:last-child { margin-right:0; }
   .bt.press { -webkit-transform:scale(.95); }
-  .bt .circ { width:68px; height:68px; border-radius:34px; text-align:center; }
-  .bt .circ svg { width:36px; height:36px; margin-top:16px; }
-  .bt .nome { font-size:21px; font-weight:600; margin-top:22px; }
+  .bt .circ { width:60px; height:60px; border-radius:30px; text-align:center; }
+  .bt .circ svg { width:32px; height:32px; margin-top:14px; }
+  .bt .nome { font-size:20px; font-weight:600; margin-top:18px; white-space:normal; }
   .bt .st { font-size:16px; color:rgba(255,255,255,.75); margin-top:5px; height:20px; }
   .luz .circ { background:#ffcc00; } .abajur .circ { background:#ff9f0a; } .apagar .circ { background:rgba(255,255,255,.9); }
   .luz svg, .abajur svg { fill:#3a2a00; } .apagar svg { fill:#1c1c3a; }
@@ -117,7 +117,7 @@
     #hora { font-size:180px; }
     #clima { margin-top:40px; }
     #botoes { margin-top:32px; }
-    #botoes .bt { height:230px; padding:26px 18px; }
+    #botoes .bt { height:210px; padding:24px 16px; }
     .bt .nome { font-size:21px; }
   }
 </style>
@@ -207,10 +207,30 @@
   } else {
     try { token = localStorage.getItem('vm_t'); } catch (e) {}
   }
+  // Configurar colando o link (no modo tela cheia não há barra de endereço)
+  function configurar() {
+    var txt = window.prompt('Cole aqui o link de configuração (com #t= e/ou #g=):', '');
+    if (!txt) { return; }
+    var a = /[#&]t=([^&\s]+)/.exec(txt), b = /[#&]g=([^&\s]+)/.exec(txt);
+    if (!a && !b) { window.alert('Não achei #t= nem #g= no texto colado.'); return; }
+    try {
+      if (a) { localStorage.setItem('vm_t', decodeURIComponent(a[1])); }
+      if (b) { localStorage.setItem('gm_k', decodeURIComponent(b[1])); }
+    } catch (e) { window.alert('Não consegui salvar neste iPad.'); return; }
+    location.reload();
+  }
   if (!token) {
     $('aviso').style.display = 'block';
-    $('aviso').innerHTML = 'Falta a chave do Voice Monkey. Abra esta página uma vez com <b>#t=SUA_CHAVE</b> no fim do endereço.';
+    $('aviso').innerHTML = 'Falta a chave do Voice Monkey. <b>Toque aqui</b> e cole o link de configuração.';
+    $('aviso').addEventListener('click', configurar, false);
   }
+  // toque segurado 2 s no rodapé também abre a configuração (trocar chaves depois)
+  (function () {
+    var t0 = null, r = $('rodape');
+    r.addEventListener('touchstart', function () { t0 = setTimeout(configurar, 2000); }, false);
+    r.addEventListener('touchend', function () { clearTimeout(t0); }, false);
+    r.addEventListener('touchcancel', function () { clearTimeout(t0); }, false);
+  })();
 
   // ---------- botões ----------
   function disparar(el) {
@@ -279,7 +299,7 @@
     $('modeloNome').innerHTML = MODELOS[mi];
     if (!$('msgs').childNodes.length) {
       addMsg(gkey ? 'Pergunte o que quiser. As conversas não ficam salvas.' :
-        'Falta a chave do Gemini. Abra a estação uma vez com #g=SUA_CHAVE no fim do endereço.', 'dica');
+        'Falta a chave do Gemini. Segure 2 s no rodapé da tela inicial e cole o link de configuração.', 'dica');
     }
   }
   function fecharChat() { $('chat').className = ''; $('pergunta').blur(); }
@@ -288,7 +308,7 @@
   function perguntar() {
     var q = $('pergunta').value.replace(/^\s+|\s+$/g, '');
     if (!q || ocupado) { return; }
-    if (!gkey) { addMsg('Falta a chave do Gemini (#g=SUA_CHAVE).', 'erro'); return; }
+    if (!gkey) { addMsg('Falta a chave do Gemini. Segure 2 s no rodapé e cole o link.', 'erro'); return; }
     $('pergunta').value = '';
     addMsg(q, 'eu');
     historico.push({ role: 'user', parts: [{ text: q }] });
